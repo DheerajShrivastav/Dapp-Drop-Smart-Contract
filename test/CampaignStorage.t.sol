@@ -6,8 +6,9 @@ import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 import {ERC721ConsecutiveMock} from "@openzeppelin/contracts/mocks/token/ERC721ConsecutiveMock.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 
-contract CampaignLifecycleTest is Test {
+contract CampaignLifecycleTest is Test, RewardHelper {
     Web3Campaigns public campaigns;
 
     address public deployer;
@@ -134,6 +135,8 @@ contract CampaignLifecycleTest is Test {
 
         vm.warp(startTime + 1);
         vm.prank(host1);
+        _addReward(campaigns, campaignId);
+        vm.prank(host1);
         campaigns.openCampaign(campaignId);
 
         Web3Campaigns.Campaign memory campaign = campaigns.getCampaign(campaignId);
@@ -162,6 +165,8 @@ contract CampaignLifecycleTest is Test {
 
         vm.warp(startTime + 1);
         vm.prank(host1);
+        _addReward(campaigns, campaignId);
+        vm.prank(host1);
         campaigns.openCampaign(campaignId);
 
         // Try to open again
@@ -178,6 +183,8 @@ contract CampaignLifecycleTest is Test {
         uint256 campaignId = campaigns.createCampaign("Campaign to End", startTime, endTime);
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
         vm.prank(host1);
         campaigns.openCampaign(campaignId);
 
@@ -197,6 +204,8 @@ contract CampaignLifecycleTest is Test {
         uint256 campaignId = campaigns.createCampaign("Campaign for Revert End", startTime, endTime);
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
         vm.prank(host1);
         campaigns.openCampaign(campaignId);
 
@@ -218,6 +227,8 @@ contract CampaignLifecycleTest is Test {
 
         vm.warp(startTime + 1);
         vm.prank(host1);
+        _addReward(campaigns, campaignId);
+        vm.prank(host1);
         campaigns.openCampaign(campaignId);
 
         // Host never returns. A stranger (keeper) ends it once endTime has passed.
@@ -238,6 +249,8 @@ contract CampaignLifecycleTest is Test {
         uint256 campaignId = campaigns.createCampaign("C", startTime, endTime);
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
         vm.prank(host1);
         campaigns.openCampaign(campaignId);
 
@@ -286,6 +299,8 @@ contract CampaignLifecycleTest is Test {
         uint256 campaignId = campaigns.createCampaign("C", startTime, endTime);
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
         vm.prank(host1);
         campaigns.openCampaign(campaignId);
         vm.warp(endTime + 1);
@@ -355,6 +370,8 @@ contract CampaignLifecycleTest is Test {
 
         vm.warp(startTime + 1);
         vm.prank(host1);
+        _addReward(campaigns, campaignId);
+        vm.prank(host1);
         campaigns.openCampaign(campaignId);
 
         // Batch verify for two participants, signed by the deployer (holds SIGNER_ROLE, pk=1)
@@ -400,6 +417,8 @@ contract CampaignLifecycleTest is Test {
         campaignId = campaigns.createCampaign("C", startTime, endTime);
         vm.prank(host1);
         campaigns.addTaskToCampaign(campaignId, CampaignStorage.TaskType.SOCIAL_FOLLOW, "Follow us", "", false);
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
     }
 
     function test_SetMaxParticipants_Success() public {
@@ -470,6 +489,8 @@ contract CampaignLifecycleTest is Test {
         campaigns.addTaskToCampaign(
             campaignId, CampaignStorage.TaskType.ONCHAIN_HOLD_ERC20, "Hold", abi.encode(address(mockERC20), 1), false
         );
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
         mockERC20.mint(participant1, 1);
         mockERC20.mint(participant2, 1);
     }
