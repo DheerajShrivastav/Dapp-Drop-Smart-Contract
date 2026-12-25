@@ -116,8 +116,34 @@ contract OpenNeedsRewardTest is Test, ITokensToSend {
         campaigns.configureERC20Reward(id, address(token));
         _assertNeedsReward(id);
 
-        _configureAndFund(host1, id, token, 1);
+        _configureAndFund(host1, id, token, 2); // the smallest funding there is
         _assertOpens(id);
+    }
+
+    function test_FundCampaignERC20_NeedsAtLeastTwoUnits() public {
+        uint256 id = _draft(host1);
+        vm.startPrank(host1);
+        campaigns.configureERC20Reward(id, address(token));
+        token.approve(address(campaigns), 1);
+        vm.expectRevert(CampaignStorage.Web3Campaigns__NoFundsReceived.selector);
+        campaigns.fundCampaignERC20(id, 1);
+        vm.stopPrank();
+        assertEq(token.balanceOf(host1), 1_000 ether);
+        _assertNeedsReward(id);
+    }
+
+    /// @notice An ERC721 contract isn't an ERC20 reward: its NFTs are deposited by token id instead.
+    function test_FundCampaignERC20_RefusesAnERC721Contract() public {
+        nft721.mint(host1, 100 ether); // a token id that reads like an amount
+        uint256 id = _draft(host1);
+        vm.startPrank(host1);
+        campaigns.configureERC20Reward(id, address(nft721));
+        nft721.approve(address(campaigns), 100 ether);
+        vm.expectRevert(CampaignStorage.Web3Campaigns__NoFundsReceived.selector);
+        campaigns.fundCampaignERC20(id, 100 ether);
+        vm.stopPrank();
+        assertEq(nft721.ownerOf(100 ether), host1);
+        _assertNeedsReward(id);
     }
 
     function test_OpenCampaign_RankTiers_NeedFunding() public {
@@ -212,7 +238,7 @@ contract OpenNeedsRewardTest is Test, ITokensToSend {
     }
 
     /// @notice Whatever a token's own transfer fee and the protocol fee take, a funding that succeeds
-    /// leaves tokens in escrow and the campaign opens; one that delivers nothing reverts and doesn't.
+    /// leaves tokens in escrow and the campaign opens; one that delivers under 2 units reverts and doesn't.
     function testFuzz_OpenCampaign_AnySuccessfulFundingIsEnough(
         uint256 amount,
         uint256 transferFeeBps,
@@ -229,7 +255,7 @@ contract OpenNeedsRewardTest is Test, ITokensToSend {
         vm.startPrank(host1);
         campaigns.configureERC20Reward(id, address(feeToken));
         feeToken.approve(address(campaigns), amount);
-        bool delivers = (amount * feeToken.feeBps()) / 10_000 < amount;
+        bool delivers = amount - (amount * feeToken.feeBps()) / 10_000 >= 2;
         if (!delivers) {
             vm.expectRevert(CampaignStorage.Web3Campaigns__NoFundsReceived.selector);
         }

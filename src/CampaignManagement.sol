@@ -266,6 +266,9 @@ contract CampaignManagement is CampaignStorage {
      * @dev Pulls tokens from the caller (host) into the contract. Allowed in Draft, Open,
      *      or Ended (so the host can top up if the published allocation needs more than was
      *      initially escrowed). The host must approve this contract first.
+     * @dev At least 2 units must arrive (NoFundsReceived otherwise), so an ERC721 contract is refused
+     *      as the reward token: its transferFrom moves the balance by exactly 1. NFTs go through
+     *      depositERC721Rewards, which records the token id.
      * @param _campaignId Campaign ID
      * @param _amount Amount of the configured reward token to escrow
      */
@@ -297,7 +300,7 @@ contract CampaignManagement is CampaignStorage {
         uint256 balanceBefore = IERC20(token).balanceOf(address(this));
         IERC20(token).safeTransferFrom(msg.sender, address(this), _amount);
         uint256 received = IERC20(token).balanceOf(address(this)) - balanceBefore;
-        if (received == 0) {
+        if (received < 2) {
             revert Web3Campaigns__NoFundsReceived();
         }
 
@@ -736,7 +739,7 @@ contract CampaignManagement is CampaignStorage {
      *      for the open step is harmless to it.
      * @dev The contract checks the "reward" half of that assertion itself. One of these must hold:
      *      - ERC20 is escrowed. A configured token or a set of tiers is not enough: only
-     *        fundCampaignERC20 credits escrow, always at least 1 unit of what was really received.
+     *        fundCampaignERC20 credits escrow, always at least 2 units of what was really received.
      *        Nothing leaves escrow in Draft, and the reward token is fixed once funded (see
      *        configureERC20Reward), so a non-zero amount is always held in that token.
      *      - An NFT is deposited. A pinned module means exactly that: only a deposit of at least
