@@ -687,6 +687,41 @@ contract OnChainRewardModuleTest is AttestationHelper {
         assertFalse(qualifiedB);
     }
 
+    /// @notice A pinned campaign's tiers and points are accepted only by its own module: after a
+    /// rotation the newly registered module refuses that campaign and serves unpinned ones.
+    function test_TierAndPointConfig_RevertsOnModuleCampaignIsNotPinnedTo() public {
+        (uint256 pinnedId,,) = _draftCampaign();
+        _addSocialTask(pinnedId);
+        uint256[] memory one = new uint256[](1);
+        one[0] = 1;
+        vm.prank(host1);
+        module.setRankTiers(pinnedId, one, one, one); // pins `module`
+
+        OnChainRewardModule b = new OnChainRewardModule(address(campaigns));
+        vm.prank(deployer);
+        campaigns.setOnChainRewardModule(address(b));
+
+        vm.startPrank(host1);
+        vm.expectRevert(OnChainRewardModule.OnChainRewardModule__NotAuthoritativeModule.selector);
+        b.setRankTiers(pinnedId, one, one, one);
+        vm.expectRevert(OnChainRewardModule.OnChainRewardModule__NotAuthoritativeModule.selector);
+        b.setScoreTiers(pinnedId, one, one);
+        vm.expectRevert(OnChainRewardModule.OnChainRewardModule__NotAuthoritativeModule.selector);
+        b.setTaskPoints(pinnedId, new uint256[](1), one);
+
+        // Its own module still takes points (they need no mode commit), and keeps its tiers.
+        module.setTaskPoints(pinnedId, new uint256[](1), one);
+        vm.stopPrank();
+        assertEq(module.getTiers(pinnedId).length, 1);
+        assertEq(b.getTiers(pinnedId).length, 0);
+
+        vm.warp(block.timestamp + campaigns.RATE_LIMIT_COOLDOWN() + 1);
+        (uint256 freshId,,) = _draftCampaign();
+        vm.prank(host1);
+        b.setRankTiers(freshId, one, one, one);
+        assertEq(campaigns.getCampaignRewardModule(freshId), address(b));
+    }
+
     /// @notice Revoking an OPTIONAL task must NOT disqualify a RANK_TIERED participant who still
     /// holds every required task. Before the fix, hasAllRequired was gated by _nowCompleted so
     /// it was always false on revoke, and the module unconditionally set _currentlyQualified=false.

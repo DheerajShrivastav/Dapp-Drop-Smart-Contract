@@ -70,8 +70,9 @@ contract OnChainRewardModule is IOnChainRewardModule {
 
     /// @dev Verifies the caller is the campaign's host and the campaign is still Draft (tier/point
     /// configuration, like Web3Campaigns' own configureERC20Reward, is only allowed before a
-    /// campaign opens).
-    function _requireHostAndDraft(uint256 _campaignId) internal view {
+    /// campaign opens), and that the campaign is not already pinned to another module -- that one
+    /// pays it out, from its own tiers and points.
+    function _requireConfigurable(uint256 _campaignId) internal view {
         (address host, CampaignStorage.CampaignStatus status) =
             IWeb3CampaignsForModule(WEB3_CAMPAIGNS).getCampaignHostAndStatus(_campaignId);
         if (msg.sender != host) {
@@ -79,6 +80,10 @@ contract OnChainRewardModule is IOnChainRewardModule {
         }
         if (status != CampaignStorage.CampaignStatus.Draft) {
             revert OnChainRewardModule__CampaignAlreadyStarted();
+        }
+        address pinned = IWeb3CampaignsForModule(WEB3_CAMPAIGNS).getCampaignRewardModule(_campaignId);
+        if (pinned != address(0) && pinned != address(this)) {
+            revert OnChainRewardModule__NotAuthoritativeModule();
         }
     }
 
@@ -88,7 +93,7 @@ contract OnChainRewardModule is IOnChainRewardModule {
      *      call setScoreTiers to do that -- so points can be staged before or after tiers.
      */
     function setTaskPoints(uint256 _campaignId, uint256[] calldata _taskIndices, uint256[] calldata _points) external {
-        _requireHostAndDraft(_campaignId);
+        _requireConfigurable(_campaignId);
         uint256 taskCount = IWeb3CampaignsForModule(WEB3_CAMPAIGNS).getCampaignTaskCount(_campaignId);
         OnChainRewardLib.validateAndStoreTaskPoints(_taskPoints[_campaignId], taskCount, _taskIndices, _points);
         emit TaskPointsSet(_campaignId, _taskIndices.length);
@@ -107,7 +112,7 @@ contract OnChainRewardModule is IOnChainRewardModule {
         uint256[] calldata _endRanks,
         uint256[] calldata _amounts
     ) external {
-        _requireHostAndDraft(_campaignId);
+        _requireConfigurable(_campaignId);
         IWeb3CampaignsForModule(WEB3_CAMPAIGNS)
             .setSettlementMode(_campaignId, CampaignStorage.ERC20SettlementMode.RANK_TIERED);
         _mode[_campaignId] = CampaignStorage.ERC20SettlementMode.RANK_TIERED;
@@ -121,7 +126,7 @@ contract OnChainRewardModule is IOnChainRewardModule {
      * @dev Host-only, Draft-only. Same mode-first-then-tiers ordering as setRankTiers.
      */
     function setScoreTiers(uint256 _campaignId, uint256[] calldata _minScores, uint256[] calldata _amounts) external {
-        _requireHostAndDraft(_campaignId);
+        _requireConfigurable(_campaignId);
         IWeb3CampaignsForModule(WEB3_CAMPAIGNS)
             .setSettlementMode(_campaignId, CampaignStorage.ERC20SettlementMode.SCORE_TIERED);
         _mode[_campaignId] = CampaignStorage.ERC20SettlementMode.SCORE_TIERED;
