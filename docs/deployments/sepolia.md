@@ -2,7 +2,7 @@
 
 ## Current: v0.7.1 (2026-12-25)
 
-Source: commit `f5b40e9` (`dev` @ `56b9b88` with PR #28 merged, plus the version bump in PR #29; tag `v0.7.1-sepolia`). 300 tests passing, `Web3Campaigns` 24,326B (250B headroom). All four contracts verified on Etherscan.
+Source: commit `f5b40e9` (`dev` @ `56b9b88` with PR #28 merged, plus the version bump in PR #29; tag `v0.7.1-sepolia`). 320 tests passing (Foundry 1.9 prints 300 for the same run, see [TEST_AND_BUILD.md](../TEST_AND_BUILD.md)), `Web3Campaigns` 24,326B (250B headroom). All four contracts verified on Etherscan.
 
 | Contract | Address | Deploy tx |
 |---|---|---|
