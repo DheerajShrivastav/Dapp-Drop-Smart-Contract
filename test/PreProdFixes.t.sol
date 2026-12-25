@@ -5,6 +5,7 @@ import {Test, stdError} from "forge-std/Test.sol";
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
 import {NFTSettlementModule} from "../src/NFTSettlementModule.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 import {MockERC721, MockERC1155} from "./NFTSettlement.t.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
@@ -40,7 +41,7 @@ contract RogueNFTModule {
 ///     ERC20 with no settlement mode committed, or deposited NFTs with no NFT root), which would
 ///     otherwise block every claim and the settler fallback, then let the host sweep 100% after
 ///     the grace period.
-contract PreProdFixesTest is Test {
+contract PreProdFixesTest is Test, RewardHelper {
     Web3Campaigns public campaigns;
     NFTSettlementModule public nftModule;
     RogueNFTModule public rogue;
@@ -236,6 +237,8 @@ contract PreProdFixesTest is Test {
 
     function test_HostClose_StillWorksWithNoOnChainRewards() public {
         (uint256 id, uint256 s, uint256 e) = _create(victimHost);
+        vm.prank(victimHost);
+        _addReward(campaigns, id);
         _openAndEnd(victimHost, id, s, e);
 
         vm.prank(victimHost);
@@ -313,7 +316,7 @@ contract PreProdFixesTest is Test {
 
 /// @notice The string-revert → custom-error conversion that paid for the fixes above
 /// (-654 B of Web3Campaigns runtime). Behaviour is unchanged; only the revert data differs.
-contract CustomErrorConversionTest is Test {
+contract CustomErrorConversionTest is Test, RewardHelper {
     Web3Campaigns public campaigns;
     address public deployer = makeAddr("deployer");
     address public host = makeAddr("host");
@@ -369,6 +372,8 @@ contract CustomErrorConversionTest is Test {
         vm.prank(host);
         campaigns.addTaskToCampaign(id, CampaignStorage.TaskType.SOCIAL_FOLLOW, "t", "", false);
         vm.warp(block.timestamp + 1 days + 1);
+        vm.prank(host);
+        _addReward(campaigns, id);
         vm.prank(host);
         campaigns.openCampaign(id);
         vm.warp(block.timestamp + 8 days);

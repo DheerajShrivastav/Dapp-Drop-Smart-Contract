@@ -3,6 +3,7 @@ pragma solidity ^0.8.31;
 
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {AttestationHelper} from "./utils/AttestationHelper.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
 import {NFTSettlementModule} from "../src/NFTSettlementModule.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
@@ -16,7 +17,7 @@ import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 /// NFTSettlementModule.withdrawUnclaimedERC721/1155 (bypassing the grace period once Cancelled).
 /// Ended is included so a keeper's permissionless endCampaign call can't strip a
 /// zero-participant/zero-settlement campaign's host of their immediate refund.
-contract CancelCampaignTest is AttestationHelper {
+contract CancelCampaignTest is AttestationHelper, RewardHelper {
     Web3Campaigns public campaigns;
     ERC20Mock public token;
     NFTSettlementModule public nftModule;
@@ -201,6 +202,8 @@ contract CancelCampaignTest is AttestationHelper {
 
         vm.warp(startTime + 1);
         vm.prank(host1);
+        _addReward(campaigns, id);
+        vm.prank(host1);
         campaigns.openCampaign(id);
 
         vm.prank(host1);
@@ -221,6 +224,8 @@ contract CancelCampaignTest is AttestationHelper {
         campaigns.addTaskToCampaign(id, CampaignStorage.TaskType.SOCIAL_FOLLOW, "Follow us", "", false);
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, id);
         vm.prank(host1);
         campaigns.openCampaign(id);
 
@@ -246,6 +251,8 @@ contract CancelCampaignTest is AttestationHelper {
 
         vm.warp(startTime + 1);
         vm.prank(host1);
+        _addReward(campaigns, id);
+        vm.prank(host1);
         campaigns.openCampaign(id);
 
         _attestTask(campaigns, SIGNER_PK, id, participant1, 0, true);
@@ -264,6 +271,8 @@ contract CancelCampaignTest is AttestationHelper {
         (uint256 id, uint256 startTime, uint256 endTime) = _createCampaign();
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, id);
         vm.prank(host1);
         campaigns.openCampaign(id);
 

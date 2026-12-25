@@ -308,6 +308,29 @@ Saved 770 B (the fixes themselves cost 348 B, including the CEI loop). **Net: `W
 
 **Deployment.** Same redeploy batch as PRs #23/#24/#25; the deployed contracts keep both bugs.
 
+## New surface added in the reward-in-place pass (`fix/open-needs-reward`, review focus)
+
+- **`openCampaign` needs a reward in place.** It reverts `CampaignHasNoReward`, and the campaign stays Draft, unless ERC20 is escrowed, an NFT is deposited, or the host set an off-chain reward. The full rule, and why an off-chain reward counts, is in [REWARD_SYSTEM.md](REWARD_SYSTEM.md) and in the function's NatSpec. Host-only, as before.
+- **The ERC20 reward token is fixed once the campaign is funded.** `configureERC20Reward` reverts `RewardAlreadyFunded` for a different token while escrow is non-zero. The same token stays accepted, so configure-then-fund can be repeated, and the token can still be changed before the first funding. `_erc20Escrowed` counts units of this token, and every payout and refund is made in it.
+- **`configureERC20Reward` is now `nonReentrant`**, so the token also stays the same for the whole of a `fundCampaignERC20` call. The wrapper costs 13 B; reading the token again after the transfer would have cost 45 B. `openCampaign` makes no external call and doesn't need the guard: it reads escrow, which is written only after the tokens have arrived, and the NFT pin, which is undone with the deposit if that reverts.
+- **An ERC721 contract can't be an ERC20 reward.** `fundCampaignERC20` reverts `NoFundsReceived` unless at least 2 units arrive, and an ERC721 `transferFrom` always moves a balance by exactly 1. NFTs are deposited by token id, which is what their custody ledger records. The check already existed for "nothing arrived"; asking for 2 costs 2 B.
+- **`OnChainRewardModule` takes tiers and points only for campaigns it can settle.** `setRankTiers`, `setScoreTiers` and `setTaskPoints` revert `OnChainRewardModule__NotAuthoritativeModule` for a campaign pinned to another instance, the same self-check `claimReward` already makes. No entrypoint bytes.
+
+**What it doesn't prove.** That a reward exists says nothing about its value or size: tier amounts and the number of winners aren't compared with the escrow.
+
+**Size.** `Web3Campaigns` runtime 24,142 B → **24,326 B (+184 B, 250 B headroom)**: 98 B for the opening check, 71 B for the token rule, 13 B for the guard, 2 B for the smallest funding. `OnChainRewardModule` 4,345 B → 4,484 B.
+
+**Tests** (297 → 320).
+- `test/OpenNeedsReward.t.sol` (+18): every reward type opens; no reward, a token or tiers without funding, a funding that delivers nothing and every refused NFT deposit don't; a fuzz test over amount, transfer fee and protocol fee; the token before, during and after funding; the smallest funding, and an ERC721 contract as the token.
+- `test/invariant/RewardInPlace.invariant.t.sol` (+3 invariants, +1 fixed walk): three hosts, two tokens and the whole lifecycle in random order, including calls made in the middle of a payment.
+- `test/OnChainRewardModule.t.sol` (+1): tiers and points on a module the campaign isn't pinned to.
+- Tests about something else that opened a campaign without a reward now add one through a shared `test/utils/RewardHelper.sol`. No assertion changed.
+- Negative controls: without any one of the three `Web3Campaigns` checks, the invariant suite fails on each of 5 fuzz seeds; with all of them it passes on all 5.
+
+**Gate.** `forge fmt --check` clean. Aderyn: High 1 / Low 15, the same categories as `dev`; one instance fewer ("public function not used internally" 19 → 18). Slither was not run for this change.
+
+**Deployment.** Part of the next redeploy (see [NEXT_STEPS.md](NEXT_STEPS.md)).
+
 ## Dropped (2026-07-19) — participant-cap-check gas hoist, reverted for headroom
 
 Attempted the gas-hoist item flagged in the PR #19 review and tracked in `docs/NEXT_STEPS.md`: move the `ParticipantLimitReached` check in `completeTask`/`_verifySingleTaskCompletion` (`ParticipantManagement.sol`) ahead of the state writes/external `_notifyModuleOfCompletion` call/`ONCHAIN_HOLD_*` on-chain verification, so a doomed-to-revert at-capacity attempt fails before spending gas on any of that work rather than after. Implemented correctly — cap == 0 still means unlimited, an already-counted participant is never blocked, `test_CompleteTask_CapDoesNotBlockAnAlreadyCountedParticipant` and every other existing test passed unchanged (244/244).

@@ -4,12 +4,13 @@ pragma solidity ^0.8.31;
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
 import {AttestationHelper} from "./utils/AttestationHelper.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 import {MockERC721} from "./NFTSettlement.t.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 
 /// @notice completeTask self-verifies ONCHAIN_HOLD_ERC20 / ONCHAIN_HOLD_ERC721 only. Every other task
 /// type is attestation-only (SIGNER_ROLE), and hold tasks are never signer-overridable.
-contract CompleteTaskSelfVerificationTest is AttestationHelper {
+contract CompleteTaskSelfVerificationTest is AttestationHelper, RewardHelper {
     Web3Campaigns public campaigns;
     ERC20Mock public token;
     MockERC721 public nft;
@@ -42,6 +43,7 @@ contract CompleteTaskSelfVerificationTest is AttestationHelper {
         vm.startPrank(host1);
         id = campaigns.createCampaign("C", startTime, startTime + CAMPAIGN_DURATION);
         campaigns.addTaskToCampaign(id, taskType, "task", vData, false);
+        _addReward(campaigns, id);
         vm.stopPrank();
         vm.warp(startTime + 1);
         vm.prank(host1);

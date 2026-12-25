@@ -280,6 +280,7 @@ sequenceDiagram
     
     Note over Contract: Verify caller is host
     Note over Contract: Check status is Draft
+    Note over Contract: Check a reward is in place
     Note over Contract: Check block.timestamp >= startTime
     
     Contract->>Contract: status = Open

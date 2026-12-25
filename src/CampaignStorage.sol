@@ -90,6 +90,9 @@ abstract contract CampaignStorage is AccessControl, EIP712 {
     error Web3Campaigns__RateLimited();
     error Web3Campaigns__AccountFlagged();
     error Web3Campaigns__NotInActivePeriod();
+    // Reward-in-place errors (openCampaign / configureERC20Reward)
+    error Web3Campaigns__CampaignHasNoReward();
+    error Web3Campaigns__RewardAlreadyFunded();
 
     // Security constants
     uint256 public constant MIN_CAMPAIGN_DURATION = 1 hours;

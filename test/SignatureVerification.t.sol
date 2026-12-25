@@ -4,11 +4,12 @@ pragma solidity ^0.8.31;
 import {Test} from "forge-std/Test.sol";
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 
 /// @notice Covers Phase 2: signature-based off-chain task verification.
 /// Replaces the old host-tx verifyTaskCompletion/batchVerifyTaskCompletion with EIP-712
 /// signed attestations from SIGNER_ROLE keys. See docs/NEXT_STEPS.md "Phase 2".
-contract SignatureVerificationTest is Test {
+contract SignatureVerificationTest is Test, RewardHelper {
     Web3Campaigns public campaigns;
 
     address public deployer; // pk=1, holds SIGNER_ROLE + DEFAULT_ADMIN_ROLE by default
@@ -84,6 +85,8 @@ contract SignatureVerificationTest is Test {
         campaigns.addTaskToCampaign(campaignId, CampaignStorage.TaskType.SOCIAL_FOLLOW, "Follow us", "", false);
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
         vm.prank(host1);
         campaigns.openCampaign(campaignId);
     }

@@ -4,6 +4,7 @@ pragma solidity ^0.8.31;
 import {DeployWeb3Campaigns} from "../script/DeployWeb3Campaigns.s.sol";
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {AttestationHelper} from "./utils/AttestationHelper.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
 import {OnChainRewardModule} from "../src/OnChainRewardModule.sol";
 import {NFTSettlementModule} from "../src/NFTSettlementModule.sol";
@@ -20,7 +21,7 @@ import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 /// a half-dead system: NFT deposits and tiered rewards revert with no module registered, and
 /// withdrawETH reverts with no treasury set. Nothing in the suite caught that, because every other
 /// test wires the modules up by hand in its own setUp.
-contract DeploymentSmokeTest is AttestationHelper {
+contract DeploymentSmokeTest is AttestationHelper, RewardHelper {
     bytes32 constant DEFAULT_ADMIN_ROLE = 0x00;
 
     DeployWeb3Campaigns public deployScript;
@@ -341,6 +342,7 @@ contract DeploymentSmokeTest is AttestationHelper {
         w.grantHostRole(host1);
         uint256 id = w.createCampaign("C", startTime, startTime + CAMPAIGN_DURATION);
         w.addTaskToCampaign(id, CampaignStorage.TaskType.SOCIAL_FOLLOW, "Follow us", "", false);
+        _addReward(w, id);
         vm.stopPrank();
         vm.warp(startTime + 1);
         vm.prank(host1);

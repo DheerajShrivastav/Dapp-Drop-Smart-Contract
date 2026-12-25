@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
 import {NFTSettlementModule} from "../src/NFTSettlementModule.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
@@ -26,7 +27,7 @@ contract MockERC1155 is ERC1155 {
 }
 
 /// @notice Covers Stage B2: multi-standard NFT (ERC721 + ERC1155) escrow + Merkle settlement.
-contract NFTSettlementTest is Test {
+contract NFTSettlementTest is Test, RewardHelper {
     Web3Campaigns public campaigns;
     NFTSettlementModule public nftModule;
     MockERC721 public nft721;
@@ -279,6 +280,7 @@ contract NFTSettlementTest is Test {
         uint256 endTime = startTime + CAMPAIGN_DURATION;
         vm.startPrank(attacker);
         uint256 id = campaigns.createCampaign("B", startTime, endTime);
+        _addReward(campaigns, id);
         campaigns.openCampaign(id);
         vm.stopPrank();
         vm.warp(endTime + 1);

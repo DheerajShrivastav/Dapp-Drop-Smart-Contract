@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {StdInvariant} from "forge-std/StdInvariant.sol";
 import {Web3Campaigns} from "../../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../../src/CampaignStorage.sol";
+import {RewardHelper} from "../utils/RewardHelper.sol";
 import {AttestationVersionHandler} from "./AttestationVersionHandler.sol";
 
 /// @notice Invariant suite for the signed-attestation replay guard (Phase 2 task verification).
@@ -13,7 +14,7 @@ import {AttestationVersionHandler} from "./AttestationVersionHandler.sol";
 /// (participant, campaign, task) triple, and checks the on-chain version/completion state always
 /// tracks the ghost model exactly -- i.e. only ever advances by 1, only on a genuinely valid
 /// SIGNER_ROLE signature for precisely the next version with a live deadline.
-contract AttestationVersionInvariant is StdInvariant, Test {
+contract AttestationVersionInvariant is StdInvariant, Test, RewardHelper {
     Web3Campaigns public campaigns;
     AttestationVersionHandler public handler;
     uint256 public campaignId;
@@ -33,6 +34,7 @@ contract AttestationVersionInvariant is StdInvariant, Test {
         vm.startPrank(deployer);
         campaignId = campaigns.createCampaign("C", startTime, endTime);
         campaigns.addTaskToCampaign(campaignId, CampaignStorage.TaskType.SOCIAL_FOLLOW, "Follow us", "", false);
+        _addReward(campaigns, campaignId);
         vm.warp(startTime + 1);
         campaigns.openCampaign(campaignId);
         vm.stopPrank();

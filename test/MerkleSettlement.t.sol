@@ -4,11 +4,12 @@ pragma solidity ^0.8.31;
 import {Test} from "forge-std/Test.sol";
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 
 /// @notice Covers Stage B1: ERC20 escrow + post-campaign Merkle settlement claim path.
-contract MerkleSettlementTest is Test {
+contract MerkleSettlementTest is Test, RewardHelper {
     Web3Campaigns public campaigns;
     ERC20Mock public token;
 
@@ -197,6 +198,8 @@ contract MerkleSettlementTest is Test {
         vm.prank(host1);
         uint256 id = campaigns.createCampaign("C", startTime, endTime);
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, id);
         vm.prank(host1);
         campaigns.openCampaign(id);
 

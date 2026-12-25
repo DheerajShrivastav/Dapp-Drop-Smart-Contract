@@ -4,6 +4,7 @@ pragma solidity ^0.8.31;
 import {Test} from "forge-std/Test.sol";
 import {Web3Campaigns} from "../src/Web3Campaigns.sol";
 import {CampaignStorage} from "../src/CampaignStorage.sol";
+import {RewardHelper} from "./utils/RewardHelper.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 
@@ -12,7 +13,7 @@ import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 ///  - ONCHAIN_TX de-brick (host-verifiable, not self-assertable)
 ///  - flagAccount wiring of the suspicious-activity gate
 ///  - createCampaign pause coverage
-contract StageAFixesTest is Test {
+contract StageAFixesTest is Test, RewardHelper {
     Web3Campaigns public campaigns;
     ERC20Mock public mockERC20;
 
@@ -97,6 +98,8 @@ contract StageAFixesTest is Test {
         campaigns.addTaskToCampaign(campaignId, taskType, "task", verificationData, isOptional);
 
         vm.warp(startTime + 1);
+        vm.prank(host1);
+        _addReward(campaigns, campaignId);
         vm.prank(host1);
         campaigns.openCampaign(campaignId);
     }
