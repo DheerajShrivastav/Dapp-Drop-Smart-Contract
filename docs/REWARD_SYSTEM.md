@@ -8,12 +8,26 @@ The blockchain's job here is to **guarantee payment from escrow**; distribution 
 
 There is **no ETH reward path** — ETH only enters via `receive()` and is recoverable by admin via `withdrawETH()`, which sweeps the balance to a stored, admin-settable treasury (`setTreasury`), not an arbitrary caller-supplied address (see [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md) #10).
 
+## Opening needs a reward
+
+`openCampaign(id)` reverts `CampaignHasNoReward` and the campaign stays Draft unless at least one of these is in place:
+
+| Reward | What counts | What doesn't |
+| --- | --- | --- |
+| ERC20 | tokens in escrow (`fundCampaignERC20`); tiers are paid from the same escrow | a configured token, or rank/score tiers, without funding |
+| NFT | at least one NFT deposited, which is also what pins the campaign's `NFTSettlementModule` | an empty, zero-amount or reverted deposit: none of them sets the pin |
+| Off-chain | `setOffChainReward` with a description | — |
+
+Nothing leaves a Draft except through `cancelCampaign`, which is final, so what is in place when the campaign opens is still there while it runs. An off-chain reward is allowed because it is a supported reward the contract can't hold: the host states it on-chain, where anyone can read it before taking part. Nothing is locked for it, so apps must say so.
+
+The check proves that a reward exists, not that it is worth anything or large enough. Tier amounts and the number of winners aren't compared with the escrow.
+
 ## ERC20 (DONE — Stage B1)
 
 State (CampaignStorage.sol): `_erc20RewardToken`, `_erc20Escrowed`, `_erc20Distributed`, `_erc20MerkleRoot`, `_erc20SettlementClaimed`, `_campaignClosedAt`, `_erc20Swept`.
 
 Host flow (CampaignManagement.sol):
-1. `configureERC20Reward(id, token)` — Draft only; records the reward token. **Does not commit a settlement mode** — token configuration is common to all three ERC20 paths, so MERKLE is committed later by `setERC20MerkleRoot`, and the tiered modes by the module (see "On-chain tiered settlement" below).
+1. `configureERC20Reward(id, token)` — Draft only; records the reward token. The token can be changed until the campaign is funded, then it is fixed: a different one reverts `RewardAlreadyFunded`, the same one stays accepted. `nonReentrant`, like funding, so it also stays the same during a payment. **Does not commit a settlement mode** — token configuration is common to all three ERC20 paths, so MERKLE is committed later by `setERC20MerkleRoot`, and the tiered modes by the module (see "On-chain tiered settlement" below).
 2. `fundCampaignERC20(id, amount)` — escrows tokens INTO the contract via `SafeERC20.safeTransferFrom(host -> contract)`. Allowed in Draft/Open/Ended (top-up). **Escrow is credited with the amount ACTUALLY received, not the nominal `amount` requested** — measured via `balanceOf(this)` before/after the pull, so a fee-on-transfer token that skims its own cut in transit can never over-credit escrow beyond what the contract actually custodies. Reverts `NoFundsReceived` if a token skims 100% (nothing arrives). **If a protocol-fee module is registered** (see "Protocol fee" below), the fee is computed on the RECEIVED amount, not the nominal one: `_erc20Escrowed += (received - feeAmount)`, and `feeAmount` is forwarded to the module's treasury in the same call. With no fee module (`_feeModule == address(0)`, the default) and a standard (non-fee-on-transfer) token, behavior is unchanged: `_erc20Escrowed += amount`.
 3. `endCampaign(id)` — at/after `endTime`. **Permissionless** — anyone (the platform keeper, or any participant) may call it once `endTime` has passed, so a campaign ends on schedule even if the host has abandoned it; no early-end is possible. See [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md).
 4. `setERC20MerkleRoot(id, root)` — Ended only; commits off-chain allocations **and commits the campaign to MERKLE settlement** (the mutual-exclusion lock — reverts `SettlementModeAlreadySet` if the campaign already adopted a tiered mode). Updatable while Ended, frozen at Closed. Callable by the host at any time, **or by `SETTLER_ROLE` as a last-resort fallback** once the campaign has been Ended for `SETTLEMENT_FALLBACK_DELAY` (14 days) with no root ever published for it — see "Settlement-liveness fallback" below.
@@ -99,7 +113,7 @@ Permissionless `endCampaign` guarantees a campaign reaches `Ended`, but Merkle s
 
 ## Off-chain reward
 
-`setOffChainReward(id, description, metadata)` — no on-chain payout; informational (stored in the standalone `_offChainReward` mapping). View: `getOffChainReward(id)`.
+`setOffChainReward(id, description, metadata)` — Draft only, description required (1–500 bytes); no on-chain payout, nothing is locked (stored in the standalone `_offChainReward` mapping). It counts as a reward for `openCampaign` (see "Opening needs a reward"). View: `getOffChainReward(id)`.
 
 ## Removed (B1–B3)
 

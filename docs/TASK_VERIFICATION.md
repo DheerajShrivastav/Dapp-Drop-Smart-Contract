@@ -49,7 +49,7 @@ A backend signing service should, per attestation:
 
 ## Open items / caveats
 - **Trust model**: this is signer-trusted, not trustless. A compromised `SIGNER_ROLE` key can mint arbitrary completions until revoked. No threshold (N-of-M) signing yet — single-signer by design for this phase; see `docs/NEXT_STEPS.md` if that needs revisiting.
-- **Contract size**: `Web3Campaigns` is 24,561B runtime against the 24,576B limit (15B headroom, after `fix/self-assert-tasks`). See `docs/NEXT_STEPS.md`.
+- **Contract size**: `Web3Campaigns` is 24,324B runtime against the 24,576B limit (252B headroom, after `fix/open-needs-reward`). See `docs/NEXT_STEPS.md`.
 - **Moderator flag / anti-spam cooldown** are enforced only in `completeTask`, so they apply to hold tasks only. For attested tasks, the signer backend is the gate.
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md), [TEST_AND_BUILD.md](TEST_AND_BUILD.md).

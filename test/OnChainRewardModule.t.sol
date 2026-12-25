@@ -709,8 +709,10 @@ contract OnChainRewardModuleTest is AttestationHelper {
         vm.expectRevert(OnChainRewardModule.OnChainRewardModule__NotAuthoritativeModule.selector);
         b.setTaskPoints(pinnedId, new uint256[](1), one);
 
-        // Its own module still takes points (they need no mode commit), and keeps its tiers.
+        // Its own module still takes points. Tiers need the registered module, so they stay as set.
         module.setTaskPoints(pinnedId, new uint256[](1), one);
+        vm.expectRevert(CampaignStorage.Web3Campaigns__NotOnChainRewardModule.selector);
+        module.setRankTiers(pinnedId, one, one, one);
         vm.stopPrank();
         assertEq(module.getTiers(pinnedId).length, 1);
         assertEq(b.getTiers(pinnedId).length, 0);
