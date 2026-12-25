@@ -202,6 +202,12 @@ contract Web3Campaigns is
         );
     }
 
+    // Secure wrapper for CampaignManagement.configureERC20Reward. nonReentrant so the reward token
+    // stays the same for the whole of a fundCampaignERC20 call.
+    function configureERC20Reward(uint256 _campaignId, address _tokenAddress) public override nonReentrant {
+        super.configureERC20Reward(_campaignId, _tokenAddress);
+    }
+
     // Secure wrapper for CampaignManagement.fundCampaignERC20
     function fundCampaignERC20(uint256 _campaignId, uint256 _amount) public override whenNotPaused nonReentrant {
         super.fundCampaignERC20(_campaignId, _amount);

@@ -198,10 +198,14 @@ contract CampaignManagement is CampaignStorage {
      *      wrongly foreclose the on-chain-tiered paths. The mode is committed later by the action
      *      specific to each path: setERC20MerkleRoot for MERKLE, or the module's
      *      setRankTiers/setScoreTiers (via the setSettlementMode callback) for the tiered paths.
+     * @dev Draft only. The token can be changed until the campaign is funded, then it is fixed
+     *      (RewardAlreadyFunded): escrow is counted in units of this one token, so every payout and
+     *      refund is in the token that was really received. Setting the same token again stays
+     *      allowed, so a host app can repeat configure-then-fund.
      * @param _campaignId Campaign ID
      * @param _tokenAddress ERC20 token contract address
      */
-    function configureERC20Reward(uint256 _campaignId, address _tokenAddress) public onlyHost(_campaignId) {
+    function configureERC20Reward(uint256 _campaignId, address _tokenAddress) public virtual onlyHost(_campaignId) {
         Campaign storage campaign = _campaigns[_campaignId];
 
         if (campaign.status != CampaignStatus.Draft) {
@@ -211,6 +215,9 @@ contract CampaignManagement is CampaignStorage {
             revert Web3Campaigns__InvalidTokenAddress();
         }
         _requireContract(_tokenAddress);
+        if (_erc20Escrowed[_campaignId] != 0 && _erc20RewardToken[_campaignId] != _tokenAddress) {
+            revert Web3Campaigns__RewardAlreadyFunded();
+        }
 
         _erc20RewardToken[_campaignId] = _tokenAddress;
 
@@ -717,7 +724,8 @@ contract CampaignManagement is CampaignStorage {
     }
 
     /**
-     * @notice Sets the campaign status to Open. Host-only, deliberately.
+     * @notice Sets the campaign status to Open. Host-only, deliberately, and refused
+     *         (CampaignHasNoReward) until the campaign has a reward in place.
      * @dev Kept host-gated (unlike endCampaign, which is permissionless) because opening is a
      *      judgment call, not a mechanical time transition: it is the host asserting "configuration
      *      is complete -- tasks added, reward funded -- go live." Draft is the host's private
@@ -726,12 +734,32 @@ contract CampaignManagement is CampaignStorage {
      *      out. Opening host-only does not reintroduce the abandoned-host lockup endCampaign fixes:
      *      that lockup happens AFTER a campaign is already Open, so requiring the host to be present
      *      for the open step is harmless to it.
+     * @dev The contract checks the "reward" half of that assertion itself. One of these must hold:
+     *      - ERC20 is escrowed. A configured token or a set of tiers is not enough: only
+     *        fundCampaignERC20 credits escrow, always at least 1 unit of what was really received.
+     *        Nothing leaves escrow in Draft, and the reward token is fixed once funded (see
+     *        configureERC20Reward), so a non-zero amount is always held in that token.
+     *      - An NFT is deposited. A pinned module means exactly that: only a deposit of at least
+     *        one NFT sets the pin, and NFTSettlementModule releases NFTs only once a campaign is
+     *        Ended, Closed or Cancelled -- never in Draft.
+     *      - The host set an off-chain reward (setOffChainReward), e.g. a whitelist spot or a
+     *        physical prize. Allowed because it is a supported reward the contract cannot hold: the
+     *        host commits to it explicitly, in a non-empty on-chain description anyone can read
+     *        (getOffChainReward) before taking part. Nothing is locked for it, and apps must say so.
+     *      This proves a reward exists, not that it is large enough: tier amounts and the number of
+     *      winners are not compared with the escrow.
      * @param _campaignId The ID of the campaign.
      */
     function openCampaign(uint256 _campaignId) public virtual onlyHost(_campaignId) {
         Campaign storage campaign = _campaigns[_campaignId];
         if (campaign.status != CampaignStatus.Draft) {
             revert Web3Campaigns__CampaignAlreadyStarted();
+        }
+        if (
+            _erc20Escrowed[_campaignId] == 0 && _campaignNFTModule[_campaignId] == address(0)
+                && !_offChainReward[_campaignId].enabled
+        ) {
+            revert Web3Campaigns__CampaignHasNoReward();
         }
 
         campaign.status = CampaignStatus.Open;
