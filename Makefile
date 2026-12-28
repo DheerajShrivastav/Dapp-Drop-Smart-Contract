@@ -20,8 +20,9 @@ fmt:
 	forge fmt
 
 # ── Security Analysis ────────────────────────────────────────
+# Slither empties the build folder it uses. Its own folder keeps the build that forge test reuses.
 slither:
-	slither src/ --config-file slither.config.json
+	FOUNDRY_OUT=cache/slither/out FOUNDRY_CACHE_PATH=cache/slither/cache slither src/ --config-file slither.config.json
 
 aderyn:
 	aderyn .
