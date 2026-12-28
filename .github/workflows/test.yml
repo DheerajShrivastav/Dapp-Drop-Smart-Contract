@@ -1,9 +1,16 @@
 name: CI
 
+# One run per change: a pull request is checked by its own run, dev again after each merge.
 on:
   push:
+    branches: [dev]
   pull_request:
   workflow_dispatch:
+
+# A newer push to a pull request stops the run it replaces. Runs on dev always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FOUNDRY_PROFILE: ci
