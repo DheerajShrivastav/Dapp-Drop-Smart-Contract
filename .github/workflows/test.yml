@@ -32,8 +32,21 @@ jobs:
         uses: foundry-rs/foundry-toolchain@v1
 
       - name: Show Forge version
+        id: forge
         run: |
           forge --version
+          echo "version=$(forge --version | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      # Forge compares every file with the build it finds and compiles what changed. The size limit
+      # is still checked on every contract. A new Forge version starts from an empty build.
+      - name: Keep the build between runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            out
+            cache/solidity-files-cache.json
+          key: forge-${{ runner.os }}-${{ steps.forge.outputs.version }}-${{ hashFiles('foundry.toml', '.gitmodules', 'src/**', 'test/**', 'script/**') }}
+          restore-keys: forge-${{ runner.os }}-${{ steps.forge.outputs.version }}-
 
       - name: Run Forge fmt
         run: |
